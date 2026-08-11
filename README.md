@@ -1,10 +1,8 @@
-# Astro Starter Kit: Basics
+# Personal Webpage
 
-```sh
-npm create astro@latest -- --template basics
-```
+This is my own personal webpage. I have decided to use [astro](https://astro.build/) with [tailwind](https://tailwindcss.com/).
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+The rest is kept from the atro default README so I don't forget how to use it.
 
 ## 🚀 Project Structure
 
