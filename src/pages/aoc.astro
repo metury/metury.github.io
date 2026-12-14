@@ -1,0 +1,174 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const entries = await getCollection('aoc');
+
+// Years to display (newest first)
+const years = [2026, 2025, 2024, 2023];
+
+function getMaxDays(year: number): number {
+  return year >= 2025 ? 12 : 25;
+}
+
+// Group solved entries by `${year}-${day}` for quick lookup
+const solvedMap = new Map(
+  entries.map((entry) => [`${entry.data.year}-${entry.data.day}`, entry])
+);
+
+// Pre-render entry bodies so we can display any selected day's code
+const renderedEntries = await Promise.all(
+  entries.map(async (entry) => {
+    const { Content } = await render(entry);
+    return { id: entry.id, data: entry.data, Content };
+  })
+);
+const renderedByKey = new Map(
+  renderedEntries.map((item) => [`${item.data.year}-${item.data.day}`, item])
+);
+---
+
+<BaseLayout title="Advent of Code">
+  <div class="max-w-5xl mx-auto py-12 px-4 space-y-8">
+    <header class="text-center space-y-2">
+      <h1 class="text-3xl font-bold">Advent of Code</h1>
+      <p class="text-gray-600 dark:text-gray-400">
+        Solutions, approach notes, and code across years.
+      </p>
+    </header>
+
+    <!-- Year Tabs -->
+    <div class="flex flex-wrap justify-center gap-2" role="tablist" aria-label="Advent of Code Years">
+      {years.map((year, idx) => (
+        <button
+          type="button"
+          data-year-tab={year}
+          aria-selected={idx === 0 ? 'true' : 'false'}
+          class="year-tab px-4 py-2 rounded-lg border font-medium transition-colors"
+        >
+          {year} <span class="text-xs opacity-75">({getMaxDays(year)}d)</span>
+        </button>
+      ))}
+    </div>
+
+    <!-- Calendar Grid per Year -->
+    {years.map((year, yearIdx) => {
+      const maxDays = getMaxDays(year);
+      const days = Array.from({ length: maxDays }, (_, i) => i + 1);
+
+      return (
+        <section
+          data-year-panel={year}
+          class:list={['space-y-6', yearIdx !== 0 && 'hidden']}
+        >
+          <div class="grid grid-cols-7 gap-2 sm:gap-3">
+            {days.map((day) => {
+              const key = `${year}-${day}`;
+              const solved = solvedMap.get(key);
+
+              return (
+                <button
+                  type="button"
+                  data-select-day={`${year}-${day}`}
+                  disabled={!solved}
+                  class:list={[
+                    'day-cell aspect-square rounded-xl border p-2 flex flex-col justify-between text-left transition-all',
+                    solved
+                      ? 'border-emerald-500/60 bg-emerald-500/10 hover:border-emerald-500 cursor-pointer'
+                      : 'border-gray-200 dark:border-gray-800 opacity-45 cursor-not-allowed',
+                  ]}
+                >
+                  <span class="text-sm font-bold">{day}</span>
+                  <span class="text-[11px] leading-tight line-clamp-2 opacity-80">
+                    {solved ? solved.data.language : '—'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <!-- Solution Detail Cards for this Year -->
+          <div class="space-y-4">
+            {days
+              .map((day) => renderedByKey.get(`${year}-${day}`))
+              .filter(Boolean)
+              .map((item, i) => (
+                <article
+                  data-solution-card={`${item!.data.year}-${item!.data.day}`}
+                  class:list={[
+                    'rounded-xl border border-gray-200 dark:border-gray-800 p-6 space-y-4',
+                    i !== 0 && 'hidden',
+                  ]}
+                >
+                  <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 class="text-xl font-bold">
+                      {item!.data.year} · Day {item!.data.day}: {item!.data.title}
+                    </h2>
+                    <span class="text-xs uppercase tracking-wider px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-800">
+                      {item!.data.language}
+                    </span>
+                  </div>
+
+                  <p class="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                    Idea: {item!.data.summary}
+                  </p>
+
+                  <div class="prose dark:prose-invert max-w-none">
+                    <item!.Content />
+                  </div>
+                </article>
+              ))}
+          </div>
+        </section>
+      );
+    })}
+  </div>
+</BaseLayout>
+
+<script is:inline>
+  document.addEventListener('DOMContentLoaded', () => {
+    const tabs = document.querySelectorAll('[data-year-tab]');
+    const panels = document.querySelectorAll('[data-year-panel]');
+    const dayButtons = document.querySelectorAll('[data-select-day]');
+
+    function selectYear(year) {
+      tabs.forEach((tab) => {
+        const active = tab.getAttribute('data-year-tab') === String(year);
+        tab.setAttribute('aria-selected', String(active));
+        tab.classList.toggle('bg-blue-600', active);
+        tab.classList.toggle('text-white', active);
+        tab.classList.toggle('border-blue-600', active);
+      });
+
+      panels.forEach((panel) => {
+        const matches = panel.getAttribute('data-year-panel') === String(year);
+        panel.classList.toggle('hidden', !matches);
+      });
+    }
+
+    if (years && years.length) {}
+    const firstTab = tabs[0];
+    if (firstTab) {
+      selectYear(firstTab.getAttribute('data-year-tab'));
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        selectYear(tab.getAttribute('data-year-tab'));
+      });
+    });
+
+    dayButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-select-day');
+        const [year] = key.split('-');
+        const yearPanel = document.querySelector(`[data-year-panel="${year}"]`);
+        if (!yearPanel) return;
+
+        yearPanel.querySelectorAll('[data-solution-card]').forEach((card) => {
+          card.classList.toggle('hidden', card.getAttribute('data-solution-card') !== key);
+        });
+      });
+    });
+  });
+</script>
